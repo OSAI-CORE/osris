@@ -4489,6 +4489,130 @@ and (max-width: 767px) {
 
 }
 
+/* =========================================================
+   OSRIS｜法規監控清單日期選擇器
+
+   統一套用：
+   1. 全國法規公佈日
+   2. 最近鑑別/登錄日
+
+   視覺比照危害識別系統：
+   - Font Awesome fa-calendar-days
+   - 30px 日曆按鈕
+   - 14px 日曆圖示
+   - Slate 灰色圖示
+   - 系統共用 Tooltip
+   - Tooltip 向上顯示
+
+   手機維持原生日期選擇器及既有縮放規則。
+========================================================= */
+
+/* 日期欄位外層 */
+.osris-monitor-date-wrap {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+}
+
+/* 預設不顯示自訂圖示 */
+.osris-monitor-date-trigger {
+    display: none;
+}
+
+/* 只有桌機滑鼠且支援 showPicker 時啟用 */
+@media screen and (min-width: 951px)
+and (hover: hover) and (pointer: fine) {
+
+    /* 日期文字預留右側日曆空間 */
+    .osris-monitor-date-wrap.osris-picker-supported
+    > input.monitor-law-date-input {
+        padding-right: 40px !important;
+    }
+
+    /* 隱藏原生日曆圖示，避免重複 */
+    .osris-monitor-date-wrap.osris-picker-supported
+    > input.monitor-law-date-input::-webkit-calendar-picker-indicator {
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
+    /* 自訂日曆圖示按鈕 */
+    .osris-monitor-date-wrap.osris-picker-supported
+    > .osris-monitor-date-trigger {
+        position: absolute;
+
+        right: 6px;
+        top: 50%;
+
+        transform: translateY(-50%) !important;
+
+        width: 30px;
+        height: 30px;
+
+        padding: 0;
+
+        border: 0;
+        border-radius: 6px;
+
+        background: #f8fafc;
+        color: #64748b;
+
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+
+        cursor: pointer;
+        z-index: 2;
+    }
+
+    /* Font Awesome 日曆圖示 */
+    .osris-monitor-date-trigger i {
+        font-size: 14px;
+        line-height: 1;
+        pointer-events: none;
+    }
+
+    /* 滑鼠靠近 */
+    .osris-monitor-date-trigger:hover {
+        color: #334155;
+    }
+
+    /* 日期輸入框取得焦點 */
+    .osris-monitor-date-wrap:focus-within
+    .osris-monitor-date-trigger {
+        background: #ffffff;
+    }
+
+    /* 提高日期欄位 Tooltip 層級 */
+    .osris-monitor-date-wrap:hover {
+        z-index: 20;
+    }
+
+    /* Tooltip 向上、右側對齊 */
+    .osris-monitor-date-trigger.system-tooltip-btn::after {
+        left: auto;
+        right: 0;
+
+        top: auto;
+        bottom: calc(100% + 6px);
+
+        transform: translateY(2px);
+    }
+
+    .osris-monitor-date-trigger.system-tooltip-btn:hover::after {
+        transform: translateY(0);
+    }
+
+}
+
+/* 列印時不顯示自訂日曆按鈕 */
+@media print {
+
+    .osris-monitor-date-trigger {
+        display: none !important;
+    }
+
+}
 
     </style>
 </head>
@@ -17873,6 +17997,40 @@ const removeLaw = async (id) => {
     );
 };
 
+/* =========================================================
+   OSRIS｜法規監控日期選擇器
+
+   僅管理者監控清單編輯模式可操作。
+   不修改日期資料、欄位更新及儲存邏輯。
+========================================================= */
+
+const supportsMonitorLawDatePicker =
+    typeof HTMLInputElement !== 'undefined' &&
+    typeof HTMLInputElement.prototype.showPicker === 'function';
+
+const openMonitorLawDatePicker = (input) => {
+
+    if (
+        !canEditLawMonitor() ||
+        !input ||
+        input.disabled ||
+        input.readOnly
+    ) {
+        return;
+    }
+
+    if (typeof input.showPicker === 'function') {
+
+        try {
+            input.showPicker();
+            return;
+        } catch (error) {}
+    }
+
+    input.focus();
+};
+
+
 const updateLawField = (
     id,
     field,
@@ -26340,12 +26498,48 @@ data-tooltip={
                                                                 <div className="flex flex-col min-w-[120px] sm:min-w-[140px]">
                                                                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">全國法規公佈日</span>
 {canEditLawMonitor() ? (
-<input 
-    type="date"
-    className={`monitor-law-date-input text-sm font-bold admin-input ${isLawDiff ? 'text-rose-600' : 'text-blue-600'}`}
-                                                                            value={law.remoteDate}
-                                                                            onChange={(e) => updateLawField(law.id, 'remoteDate', e.target.value)}
-                                                                        />
+<div
+    className={`osris-monitor-date-wrap ${
+        supportsMonitorLawDatePicker
+            ? 'osris-picker-supported'
+            : ''
+    }`}
+>
+    <input
+        type="date"
+        className={`monitor-law-date-input text-sm font-bold admin-input ${isLawDiff ? 'text-rose-600' : 'text-blue-600'}`}
+        value={law.remoteDate}
+        onChange={(e) =>
+            updateLawField(
+                law.id,
+                'remoteDate',
+                e.target.value
+            )
+        }
+        onClick={(e) =>
+            openMonitorLawDatePicker(
+                e.currentTarget
+            )
+        }
+    />
+
+    <button
+        type="button"
+        className="osris-monitor-date-trigger system-tooltip-btn"
+        data-tooltip="選擇全國法規公佈日"
+        aria-label="選擇全國法規公佈日"
+        onClick={(e) =>
+            openMonitorLawDatePicker(
+                e.currentTarget.previousElementSibling
+            )
+        }
+    >
+        <i
+            className="fa-solid fa-calendar-days"
+            aria-hidden="true"
+        ></i>
+    </button>
+</div>
                                                                     ) : (
                                                                         <span className={`text-sm font-bold ${isLawDiff ? 'text-rose-600' : 'text-slate-700'}`}>{law.remoteDate}</span>
                                                                     )}
@@ -26354,12 +26548,48 @@ data-tooltip={
                                                                 <div className="flex flex-col min-w-[120px] sm:min-w-[140px]">
                                                                     <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">最近鑑別/登錄日</span>
                                                                     {canEditLawMonitor() ? (
-<input 
-    type="date"
-    className={`monitor-law-date-input text-sm font-bold admin-input ${isLawDiff ? 'text-rose-500' : 'text-emerald-700'}`}
-                                                                            value={law.localCheckDate}
-                                                                            onChange={(e) => updateLawField(law.id, 'localCheckDate', e.target.value)}
-                                                                        />
+<div
+    className={`osris-monitor-date-wrap ${
+        supportsMonitorLawDatePicker
+            ? 'osris-picker-supported'
+            : ''
+    }`}
+>
+    <input
+        type="date"
+        className={`monitor-law-date-input text-sm font-bold admin-input ${isLawDiff ? 'text-rose-500' : 'text-emerald-700'}`}
+        value={law.localCheckDate}
+        onChange={(e) =>
+            updateLawField(
+                law.id,
+                'localCheckDate',
+                e.target.value
+            )
+        }
+        onClick={(e) =>
+            openMonitorLawDatePicker(
+                e.currentTarget
+            )
+        }
+    />
+
+    <button
+        type="button"
+        className="osris-monitor-date-trigger system-tooltip-btn"
+        data-tooltip="選擇最近鑑別/登錄日"
+        aria-label="選擇最近鑑別/登錄日"
+        onClick={(e) =>
+            openMonitorLawDatePicker(
+                e.currentTarget.previousElementSibling
+            )
+        }
+    >
+        <i
+            className="fa-solid fa-calendar-days"
+            aria-hidden="true"
+        ></i>
+    </button>
+</div>
                                                                     ) : (
                                                                         <span className={`text-sm font-bold ${isLawDiff ? 'text-rose-500' : 'text-emerald-700'}`}>
                                                                             {law.localCheckDate}
