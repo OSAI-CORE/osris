@@ -2256,6 +2256,25 @@ footer,
     flex: 0 0 auto;
 }
 
+/* =========================================================
+   雲端中心｜管理者與使用者權限標籤
+   統一績效管理、證照管理、風險評估與標準程序
+========================================================= */
+
+/* 管理者：陶土紅棕 */
+.cloud-center-permission-bar > span.bg-amber-100 {
+    background-color: #F5E8E3;
+    color: #8A4B3F;
+    box-shadow: inset 0 0 0 1px #E8CEC5;
+}
+
+/* 使用者：鼠尾草綠 */
+.cloud-center-permission-bar > span.bg-emerald-100 {
+    background-color: #E4F0EB;
+    color: #2F6951;
+    box-shadow: inset 0 0 0 1px #C9DED3;
+}
+
 /*
  * 第一層首頁內容不足時不捲動；
  * 畫面高度不足時由首頁內容區自行捲動。
@@ -2979,21 +2998,142 @@ and (max-width: 767px) {
 
 
 /* =========================================================
-   桌機版：編輯雲端預覽有效期限
+   OSRIS｜編輯雲端預覽有效期限統一
+
+   桌機：
+   - 30px 日曆按鈕
+   - Font Awesome fa-calendar-days 14px
+   - 系統共用 Tooltip 向上顯示
+
+   手機：
+   - 保留原本 datetime-local 操作
+   - 保留原本日期欄位寬度修正
+
+   不修改有效期限及雲端更新邏輯。
 ========================================================= */
 
+/* 自訂日曆按鈕預設隱藏 */
+.cloud-expiry-calendar-trigger {
+    display: none;
+}
+
+/* 桌機原有設定 */
 @media screen and (min-width: 951px) {
 
+    /* 隱藏原本手機專用圖示 */
     #cloud-preview-edit-expiry-wrap
     > .fa-calendar-days {
         display: none !important;
     }
 
-
+    /* 不支援 showPicker 時保留原生操作 */
     #cloud-preview-edit-expiry {
         padding-right: 1rem !important;
         cursor: pointer;
     }
+
+}
+
+/* 桌機滑鼠且支援 showPicker 時啟用 */
+@media screen and (min-width: 951px)
+and (hover: hover) and (pointer: fine) {
+
+    /* 讓 Tooltip 可以超出輸入框顯示 */
+    #cloud-preview-edit-expiry-wrap.cloud-expiry-picker-supported {
+        overflow: visible !important;
+    }
+
+    /* 預留右側日曆按鈕空間 */
+    #cloud-preview-edit-expiry-wrap.cloud-expiry-picker-supported
+    #cloud-preview-edit-expiry {
+        padding-right: 44px !important;
+    }
+
+    /* 隱藏原生日曆指示器 */
+    #cloud-preview-edit-expiry-wrap.cloud-expiry-picker-supported
+    #cloud-preview-edit-expiry::-webkit-calendar-picker-indicator {
+        opacity: 0 !important;
+        pointer-events: none !important;
+    }
+
+    /* 自訂日曆按鈕 */
+    #cloud-preview-edit-expiry-wrap.cloud-expiry-picker-supported
+    > .cloud-expiry-calendar-trigger {
+        position: absolute;
+
+        right: 6px;
+        top: 50%;
+
+        transform: translateY(-50%);
+
+        width: 30px;
+        height: 30px;
+
+        padding: 0;
+
+        border: 0;
+        border-radius: 6px;
+
+        background: #f8fafc;
+        color: #64748b;
+
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+
+        cursor: pointer;
+        z-index: 2;
+    }
+
+    /* Font Awesome 日曆圖示 */
+    .cloud-expiry-calendar-trigger i {
+        font-size: 14px;
+        line-height: 1;
+        pointer-events: none;
+    }
+
+    /* 滑鼠移入 */
+    .cloud-expiry-calendar-trigger:hover {
+        color: #334155;
+    }
+
+    /* 日期欄位取得焦點 */
+    #cloud-preview-edit-expiry-wrap:focus-within
+    .cloud-expiry-calendar-trigger {
+        background: #ffffff;
+    }
+
+    /* 提高 Tooltip 所在欄位層級 */
+    #cloud-preview-edit-expiry-wrap:hover {
+        z-index: 20;
+    }
+
+    /* Tooltip 向上顯示、右側對齊 */
+    #cloud-preview-edit-expiry-wrap
+    .cloud-expiry-calendar-trigger.system-tooltip-btn::after {
+        left: auto;
+        right: 0;
+
+        top: auto;
+        bottom: calc(100% + 6px);
+
+        transform: translateY(2px);
+    }
+
+    #cloud-preview-edit-expiry-wrap
+    .cloud-expiry-calendar-trigger.system-tooltip-btn:hover::after {
+        transform: translateY(0);
+    }
+
+}
+
+/* 列印時隱藏自訂日曆按鈕 */
+@media print {
+
+    .cloud-expiry-calendar-trigger {
+        display: none !important;
+    }
+
 }
 
 /* =========================================================
@@ -5755,6 +5895,13 @@ const [
     setCloudWorkspaceListBusy
 ] = useState(false);
 
+/*
+ * 避免 React 尚未完成重新渲染時，
+ * 重複送出 Workspace 清單讀取請求。
+ *
+ * 只存在目前頁面記憶體。
+ */
+const cloudWorkspaceListRequestRef = useRef(false);
 
 /*
  * 建立新 Workspace 的處理狀態。
@@ -5822,6 +5969,64 @@ const [
     setActiveCloudWorkspaceRevision
 ] = useState(0);
 
+/*
+ * 另外選取的雲端儲存目標。
+ * null 表示仍儲存至目前已建立／載入的 Workspace。
+ * 只存在 React 記憶體，不更動法規資料。
+ */
+const [
+    cloudWorkspaceSaveTarget,
+    setCloudWorkspaceSaveTarget
+] = useState(null);
+
+const cloudWorkspaceSaveTargetInfo =
+    cloudWorkspaceSaveTarget !== null
+        ? cloudWorkspaceSaveTarget
+        : {
+            id: activeCloudWorkspaceId,
+            name: activeCloudWorkspaceName,
+            revision: activeCloudWorkspaceRevision
+        };
+
+/*
+ * 從目前雲端清單確認儲存目標是否存在。
+ */
+const cloudWorkspaceSaveTargetEntry =
+    cloudWorkspaceItems.find(
+        item =>
+            String(item?.id || '') ===
+            String(cloudWorkspaceSaveTargetInfo.id || '')
+    );
+
+/*
+ * 儲存條件：
+ * 1. 目標 ID 有效
+ * 2. Revision 有效
+ * 3. 清單中仍存在該 Workspace
+ * 4. 尚未停用
+ * 5. 清單 Revision 與原先選取版本一致
+ *
+ * 不能因重新讀取清單，就自動升級儲存版本。
+ */
+const cloudWorkspaceSaveTargetReady =
+    Boolean(cloudWorkspaceSaveTargetInfo.id) &&
+    Number.isInteger(
+        Number(cloudWorkspaceSaveTargetInfo.revision)
+    ) &&
+    Number(cloudWorkspaceSaveTargetInfo.revision) > 0 &&
+    !!cloudWorkspaceSaveTargetEntry &&
+    cloudWorkspaceSaveTargetEntry.enabled !== false &&
+    Number(cloudWorkspaceSaveTargetEntry.revision) ===
+        Number(cloudWorkspaceSaveTargetInfo.revision);
+
+/*
+ * 只用來顯示手動選取的 Workspace 圖卡。
+ * 不影響實際儲存目標、Revision 或雲端請求。
+ */
+const [
+    selectedCloudWorkspaceCardId,
+    setSelectedCloudWorkspaceCardId
+] = useState('');        
 
 /*
  * Workspace 改名視窗。
@@ -6081,6 +6286,19 @@ const cloudPreviewEditNameInputRef =
 
 const cloudPreviewEditExpiryInputRef =
     useRef(null);
+
+/*
+ * OSRIS｜編輯雲端預覽有效期限
+ *
+ * 檢查瀏覽器是否支援
+ * 原生日期時間選擇器 showPicker。
+ *
+ * 僅控制桌機日曆按鈕顯示，
+ * 不修改 React 日期狀態。
+ */
+const supportsCloudPreviewExpiryPicker =
+    typeof HTMLInputElement !== 'undefined' &&
+    typeof HTMLInputElement.prototype.showPicker === 'function';
 
 const cloudPreviewEditMaxViewsInputRef =
     useRef(null);
@@ -10274,6 +10492,9 @@ const clearActiveCloudWorkspace =
     setActiveCloudWorkspaceRevision(
         0
     );
+
+    setCloudWorkspaceSaveTarget(null);
+    setSelectedCloudWorkspaceCardId('');
 };
 
 
@@ -10282,62 +10503,77 @@ const clearActiveCloudWorkspace =
  * Cloud Workspace 清單。
  */
 const loadCloudWorkspaceList =
-    async () => {
+    async ({
+        bypassActionBusy = false,
+        silent = false
+    } = {}) => {
 
     /*
-     * 其他 Workspace 操作進行中時，
-     * 不重複送出清單請求。
+     * 正常手動讀取：
+     * 遵守其他 Workspace 的 Busy 狀態。
+     *
+     * 雲端操作成功後的內部刷新：
+     * 可以略過該操作本身的 Busy 狀態。
+     *
+     * 無論哪一種，都不能重複發出清單請求。
      */
     if (
-        cloudWorkspaceListBusy ||
-        cloudWorkspaceCreateBusy ||
-        cloudWorkspaceSaveBusy ||
-        cloudWorkspaceActionBusy ||
-        cloudWorkspaceRenameBusy
+        cloudWorkspaceListRequestRef.current ||
+        (!bypassActionBusy && (
+            cloudWorkspaceCreateBusy ||
+            cloudWorkspaceSaveBusy ||
+            cloudWorkspaceActionBusy ||
+            cloudWorkspaceRenameBusy
+        ))
     ) {
-        return;
+        return false;
     }
 
-    setCloudWorkspaceListBusy(
-        true
-    );
+    cloudWorkspaceListRequestRef.current = true;
 
-    updateCloudWorkspaceStatus(
-        '正在讀取雲端工作資料...',
-        'info'
-    );
+    setCloudWorkspaceListBusy(true);
+
+    if (!silent) {
+        updateCloudWorkspaceStatus(
+            '正在讀取雲端工作資料...',
+            'info'
+        );
+    }
 
     try {
         const result =
             await cloudWorkspaceRequest({
-                action:
-                    'list',
-
-                system_type:
-                    OSH_CLOUD_SYSTEM_TYPE
+                action: 'list',
+                system_type: OSH_CLOUD_SYSTEM_TYPE
             });
 
-        const workspaces =
-            Array.isArray(
-                result?.workspaces
-            )
-                ? result.workspaces
-                : [];
+        /*
+         * 清單格式異常不可視為空清單。
+         */
+        if (!Array.isArray(result?.workspaces)) {
+            throw new Error('WORKSPACE_LIST_INVALID');
+        }
 
-        setCloudWorkspaceItems(
-            workspaces
-        );
+        const workspaces = result.workspaces;
 
-        updateCloudWorkspaceStatus(
-            workspaces.length > 0
-                ? (
-                    '已讀取 ' +
-                    workspaces.length +
-                    ' 份雲端工作資料。'
-                )
-                : '目前尚未建立雲端工作資料。',
-            'success'
-        );
+        setCloudWorkspaceItems(workspaces);
+
+        /*
+         * 靜默刷新不覆蓋建立／儲存／改名等
+         * 原本的操作成功訊息。
+         */
+        if (!silent) {
+            updateCloudWorkspaceStatus(
+                workspaces.length > 0
+                    ? '已讀取 ' +
+                      workspaces.length +
+                      ' 份雲端工作資料。'
+                    : '目前尚未建立雲端工作資料。',
+                'success'
+            );
+        }
+
+        return true;
 
     } catch (error) {
         console.error(
@@ -10345,59 +10581,114 @@ const loadCloudWorkspaceList =
             error
         );
 
-        const code =
-            String(
-                error?.message ||
-                ''
-            );
+        const code = String(error?.message || '');
 
-        /*
-         * 使用者主動取消第二層登入，
-         * 不顯示成服務故障。
-         */
-        if (
-            code ===
-            'CLOUD_LOGIN_CANCELLED'
-        ) {
-            return;
+        if (code === 'CLOUD_LOGIN_CANCELLED') {
+            return false;
         }
 
-        setCloudWorkspaceItems(
-            []
-        );
+        /*
+         * 一般清單讀取失敗：
+         * 不沿用未經確認的清單。
+         *
+         * 內部靜默刷新失敗：
+         * 保留前一步已成功更新的圖卡資料。
+         *
+         * 401／403 則一律清空清單。
+         */
+        if (
+            !silent ||
+            error?.status === 401 ||
+            error?.status === 403
+        ) {
+            setCloudWorkspaceItems([]);
+        }
 
         let message =
             '無法讀取雲端工作資料，請稍後再試。';
 
-        if (
-            error?.status ===
-            401
-        ) {
+        if (error?.status === 401) {
             clearCloudPublisherSession();
 
             message =
                 'Cloud Publisher 登入已失效，請重新登入。';
 
-        } else if (
-            error?.status ===
-            403
-        ) {
+        } else if (error?.status === 403) {
             clearCloudPublisherSession();
 
             message =
                 '此帳號目前沒有雲端工作資料使用權限。';
         }
 
-        updateCloudWorkspaceStatus(
-            message,
-            'error'
-        );
+        if (!silent) {
+            updateCloudWorkspaceStatus(
+                message,
+                'error'
+            );
+        }
+
+        return false;
 
     } finally {
-        setCloudWorkspaceListBusy(
-            false
-        );
+        cloudWorkspaceListRequestRef.current = false;
+
+        setCloudWorkspaceListBusy(false);
     }
+};
+
+/*
+ * 點選 Workspace 圖卡僅指定儲存目標。
+ * 不執行 load、不清除 IndexedDB、不改動 laws / lawDetails。
+ * 載入按鈕仍沿用原本的 loadCloudWorkspaceIntoSystem()。
+ */
+const selectCloudWorkspaceSaveTarget = (workspace) => {
+    const role = getCurrentRole();
+
+    if (role !== 'admin' && role !== 'editor') return;
+    if (previewDataModeRef.current) return;
+
+    if (
+        cloudWorkspaceListBusy ||
+        cloudWorkspaceCreateBusy ||
+        cloudWorkspaceSaveBusy ||
+        cloudWorkspaceActionBusy ||
+        cloudWorkspaceRenameBusy
+    ) return;
+
+    const id = String(workspace?.id || '').trim();
+    const revision = Number(workspace?.revision);
+
+    if (
+        !id ||
+        !Number.isInteger(revision) ||
+        revision < 1 ||
+        workspace?.enabled === false
+    ) return;
+
+    const name = String(
+        workspace?.workspace_name || '雲端工作資料'
+    );
+
+    /*
+     * 點回原本已載入的 Workspace，
+     * 取消額外指定的儲存目標。
+     */
+    if (id === String(activeCloudWorkspaceId || '')) {
+        setCloudWorkspaceSaveTarget(null);
+    } else {
+        setCloudWorkspaceSaveTarget({
+            id,
+            name,
+            revision
+        });
+    }
+
+    setSelectedCloudWorkspaceCardId(id);
+
+    updateCloudWorkspaceStatus(
+        `已選擇「${name}」作為儲存目標。`,
+        'info'
+    );
 };
 
 /*
@@ -10487,9 +10778,47 @@ const createCloudWorkspaceFromCurrentData =
             new Date()
                 .getFullYear();
 
-        const workspaceName =
-            currentYear +
-            '年度法規鑑別工作資料';
+const baseWorkspaceName =
+    currentYear +
+    '年度法規鑑別工作資料';
+
+/*
+ * 建立前重新取得雲端最新清單，
+ * 不依賴可能已過期的 React 畫面清單。
+ */
+updateCloudWorkspaceStatus(
+    '正在確認雲端工作資料名稱...',
+    'info'
+);
+
+const listResult =
+    await cloudWorkspaceRequest({
+        action: 'list',
+        system_type: OSH_CLOUD_SYSTEM_TYPE
+    });
+
+if (!Array.isArray(listResult?.workspaces)) {
+    throw new Error('WORKSPACE_LIST_INVALID');
+}
+
+const existingNames = new Set(
+    listResult.workspaces.map(item =>
+        String(item?.workspace_name || '').trim()
+    )
+);
+
+let workspaceName = baseWorkspaceName;
+let suffix = 2;
+
+while (existingNames.has(workspaceName)) {
+    workspaceName = `${baseWorkspaceName}(${suffix})`;
+    suffix++;
+}
+
+updateCloudWorkspaceStatus(
+    '正在建立雲端工作資料...',
+    'info'
+);
 
         /*
          * 建立法規系統正式 unified-data。
@@ -10563,6 +10892,31 @@ const createCloudWorkspaceFromCurrentData =
             revision
         );
 
+        setCloudWorkspaceSaveTarget(null);
+
+        setSelectedCloudWorkspaceCardId('');
+
+        /*
+         * 新建立的圖卡即時顯示，
+         * 不依賴忙碌中的清單刷新。
+         */
+        setCloudWorkspaceItems(previous => [
+            {
+                id: workspaceId,
+                workspace_name: savedName,
+                revision,
+                enabled: workspace.enabled !== false,
+                updated_at:
+                    workspace.updated_at ||
+                    workspace.created_at ||
+                    ''
+            },
+            ...previous.filter(
+                item =>
+                    String(item?.id || '') !== workspaceId
+            )
+        ]);
+
         /*
          * 儲存至 Cloud 不等於
          * 已匯出正式 JSON。
@@ -10583,7 +10937,18 @@ const createCloudWorkspaceFromCurrentData =
          * 重新讀取清單，
          * 顯示剛建立的 Workspace。
          */
-        await loadCloudWorkspaceList();
+        const listRefreshed =
+    await loadCloudWorkspaceList({
+        bypassActionBusy: true,
+        silent: true
+    });
+
+if (!listRefreshed) {
+    updateCloudWorkspaceStatus(
+        '雲端操作已成功，但清單暫時無法更新；請重新進入雲端工作資料。',
+        'info'
+    );
+}
 
         showSystemToast(
             '雲端工作資料已建立'
@@ -10616,8 +10981,11 @@ const createCloudWorkspaceFromCurrentData =
             WORKSPACE_CREATE_FAILED:
                 '建立雲端工作資料失敗。',
 
-            WORKSPACE_CREATE_INVALID:
-                '雲端工作資料建立結果不完整。',
+WORKSPACE_CREATE_INVALID:
+    '雲端工作資料建立結果不完整。',
+
+WORKSPACE_LIST_INVALID:
+    '無法確認雲端工作資料名稱，請重新操作。',
 
             WORKSPACE_NAME_INVALID:
                 '雲端工作資料名稱無效。',
@@ -10961,6 +11329,10 @@ setLawDetails(
             loadedRevision
         );
 
+        setCloudWorkspaceSaveTarget(null);
+
+        setSelectedCloudWorkspaceCardId('');
+
         updateCloudWorkspaceStatus(
             '已載入「' +
             loadedWorkspaceName +
@@ -11067,8 +11439,28 @@ const saveCurrentCloudWorkspace =
         role !== 'admin' &&
         role !== 'editor'
     ) {
+
         showSystemToast(
             '目前權限無法儲存雲端工作資料。',
+            'error'
+        );
+
+        return;
+    }
+
+    /*
+     * 儲存目標獨立於目前工作資料來源。
+     * 未另選目標時，仍沿用原本 active Workspace。
+     */
+    const saveTarget = cloudWorkspaceSaveTargetInfo;
+
+    if (
+        !saveTarget.id ||
+        !Number.isInteger(Number(saveTarget.revision)) ||
+        Number(saveTarget.revision) < 1
+    ) {
+        updateCloudWorkspaceStatus(
+            '請先選擇雲端工作資料作為儲存目標。',
             'error'
         );
 
@@ -11090,21 +11482,6 @@ const saveCurrentCloudWorkspace =
     }
 
     /*
-     * 必須已經載入或建立 Workspace。
-     */
-    if (
-        !activeCloudWorkspaceId ||
-        activeCloudWorkspaceRevision < 1
-    ) {
-        updateCloudWorkspaceStatus(
-            '目前尚未載入任何雲端工作資料。',
-            'error'
-        );
-
-        return;
-    }
-
-    /*
      * 先完成法規系統本身的綠色儲存，
      * 再寫入 Cloud Workspace。
      */
@@ -11113,6 +11490,22 @@ const saveCurrentCloudWorkspace =
     ) {
         updateCloudWorkspaceStatus(
             '請先儲存目前的法規鑑別修改後，再儲存至雲端。',
+            'error'
+        );
+
+        return;
+    }
+
+    /*
+     * 確認儲存目標存在、尚未停用，
+     * 並且 Revision 沒有與目前清單不同。
+     *
+     * 若版本已更新，不能自動採用最新版
+     * Revision 覆蓋他人的資料。
+     */
+    if (!cloudWorkspaceSaveTargetReady) {
+        updateCloudWorkspaceStatus(
+            '儲存目標已失效或版本已更新，請重新讀取清單並確認資料，再選擇儲存目標。',
             'error'
         );
 
@@ -11138,8 +11531,10 @@ const saveCurrentCloudWorkspace =
     );
 
     updateCloudWorkspaceStatus(
-        '正在儲存 Revision ' +
-        activeCloudWorkspaceRevision +
+        '正在儲存「' +
+        (saveTarget.name || '雲端工作資料') +
+        '」Revision ' +
+        saveTarget.revision +
         '...',
         'info'
     );
@@ -11165,10 +11560,10 @@ const saveCurrentCloudWorkspace =
                     OSH_CLOUD_SYSTEM_TYPE,
 
                 workspace_id:
-                    activeCloudWorkspaceId,
+                    saveTarget.id,
 
                 revision:
-                    activeCloudWorkspaceRevision,
+                    saveTarget.revision,
 
                 payload:
                     cloudPayload
@@ -11178,7 +11573,8 @@ const saveCurrentCloudWorkspace =
             result?.workspace;
 
         if (
-            !workspace?.id
+            !workspace?.id ||
+            String(workspace.id) !== String(saveTarget.id)
         ) {
             throw new Error(
                 'WORKSPACE_SAVE_INVALID'
@@ -11188,7 +11584,7 @@ const saveCurrentCloudWorkspace =
         const savedName =
             String(
                 workspace.workspace_name ||
-                activeCloudWorkspaceName ||
+                saveTarget.name ||
                 '雲端工作資料'
             );
 
@@ -11197,17 +11593,47 @@ const saveCurrentCloudWorkspace =
                 workspace.revision
             ) ||
             (
-                activeCloudWorkspaceRevision +
+                Number(saveTarget.revision) +
                 1
             );
 
-        setActiveCloudWorkspaceName(
-            savedName
-        );
+        if (cloudWorkspaceSaveTarget?.id) {
+            /*
+             * 跨 Workspace 儲存：
+             * 更新目標 Revision，不改目前資料來源。
+             */
+            setCloudWorkspaceSaveTarget({
+                id: saveTarget.id,
+                name: savedName,
+                revision: savedRevision
+            });
 
-        setActiveCloudWorkspaceRevision(
-            savedRevision
-        );
+        } else {
+            /*
+             * 儲存回原本已載入的 Workspace：
+             * 保持既有更新方式。
+             */
+            setActiveCloudWorkspaceName(savedName);
+            setActiveCloudWorkspaceRevision(savedRevision);
+        }
+
+        /*
+         * 後端確認儲存成功後，
+         * 才同步更新目標圖卡的 Revision。
+         */
+        setCloudWorkspaceItems(previous => previous.map(
+            item =>
+                String(item?.id || '') === String(saveTarget.id)
+                    ? {
+                        ...item,
+                        workspace_name: savedName,
+                        revision: savedRevision,
+                        updated_at:
+                            workspace.updated_at ||
+                            item.updated_at
+                    }
+                    : item
+        ));
 
         /*
          * Cloud Save 不等於
@@ -11219,7 +11645,11 @@ const saveCurrentCloudWorkspace =
         /*
          * 重新取得 Server 最新 Revision。
          */
-        await loadCloudWorkspaceList();
+        const listRefreshed =
+    await loadCloudWorkspaceList({
+        bypassActionBusy: true,
+        silent: true
+    });
 
         updateCloudWorkspaceStatus(
             '已儲存「' +
@@ -11229,6 +11659,13 @@ const saveCurrentCloudWorkspace =
             '。',
             'success'
         );
+
+        if (!listRefreshed) {
+            updateCloudWorkspaceStatus(
+                '雲端操作已成功，但清單暫時無法更新；請重新進入雲端工作資料。',
+                'info'
+            );
+        }
 
         showSystemToast(
             '雲端工作資料已儲存為 Revision ' +
@@ -11291,7 +11728,20 @@ const saveCurrentCloudWorkspace =
             code ===
                 'WORKSPACE_NOT_FOUND'
         ) {
-            clearActiveCloudWorkspace();
+            if (
+                String(saveTarget.id) ===
+                String(activeCloudWorkspaceId)
+            ) {
+                clearActiveCloudWorkspace();
+            } else {
+                setCloudWorkspaceSaveTarget({
+                    id: '',
+                    name: '',
+                    revision: 0
+                });
+
+                setSelectedCloudWorkspaceCardId('');
+            }
         }
 
         /*
@@ -11306,9 +11756,12 @@ const saveCurrentCloudWorkspace =
             code ===
                 'WORKSPACE_NOT_FOUND'
         ) {
-            try {
-                await loadCloudWorkspaceList();
-            } catch (_) {}
+try {
+    await loadCloudWorkspaceList({
+        bypassActionBusy: true,
+        silent: true
+    });
+} catch (_) {}
         }
 
         updateCloudWorkspaceStatus(
@@ -11663,6 +12116,27 @@ const submitCloudWorkspaceRename =
             );
         }
 
+        if (
+            String(cloudWorkspaceSaveTarget?.id || '') ===
+            workspaceId
+        ) {
+            setCloudWorkspaceSaveTarget(previous =>
+                previous?.id === workspaceId
+                    ? { ...previous, name: savedName }
+                    : previous
+            );
+        }
+
+        setCloudWorkspaceItems(previous => previous.map(
+            item =>
+                String(item?.id || '') === workspaceId
+                    ? {
+                        ...item,
+                        workspace_name: savedName
+                    }
+                    : item
+        ));
+
         /*
          * 成功後先關閉改名視窗，
          * 再重新讀取 Workspace 清單。
@@ -11671,12 +12145,23 @@ const submitCloudWorkspaceRename =
             true
         );
 
-        await loadCloudWorkspaceList();
+        const listRefreshed =
+    await loadCloudWorkspaceList({
+        bypassActionBusy: true,
+        silent: true
+    });
 
         updateCloudWorkspaceStatus(
             `已將工作資料名稱更新為「${savedName}」。`,
             'success'
         );
+
+if (!listRefreshed) {
+    updateCloudWorkspaceStatus(
+        '雲端操作已成功，但清單暫時無法更新；請重新進入雲端工作資料。',
+        'info'
+    );
+}
 
         showSystemToast(
             '雲端工作資料名稱已更新'
@@ -11756,6 +12241,7 @@ const toggleCloudWorkspaceEnabled =
         getCurrentRole() !==
         'admin'
     ) {
+
         showSystemToast(
             '僅管理者可變更雲端工作資料狀態。',
             'error'
@@ -11868,7 +12354,40 @@ const toggleCloudWorkspaceEnabled =
             clearActiveCloudWorkspace();
         }
 
-        await loadCloudWorkspaceList();
+        if (
+            !nextEnabled &&
+            String(cloudWorkspaceSaveTarget?.id || '') ===
+            workspaceId
+        ) {
+            setCloudWorkspaceSaveTarget({
+                id: '',
+                name: '',
+                revision: 0
+            });
+        }
+
+        if (
+            !nextEnabled &&
+            selectedCloudWorkspaceCardId === workspaceId
+        ) {
+            setSelectedCloudWorkspaceCardId('');
+        }
+
+        setCloudWorkspaceItems(previous => previous.map(
+            item =>
+                String(item?.id || '') === workspaceId
+                    ? {
+                        ...item,
+                        enabled: nextEnabled
+                    }
+                    : item
+        ));
+
+        const listRefreshed =
+    await loadCloudWorkspaceList({
+        bypassActionBusy: true,
+        silent: true
+    });
 
         updateCloudWorkspaceStatus(
             nextEnabled
@@ -11876,6 +12395,13 @@ const toggleCloudWorkspaceEnabled =
                 : `「${workspaceName}」已停用。`,
             'success'
         );
+
+        if (!listRefreshed) {
+            updateCloudWorkspaceStatus(
+                '雲端操作已成功，但清單暫時無法更新；請重新進入雲端工作資料。',
+                'info'
+            );
+        }
 
         showSystemToast(
             nextEnabled
@@ -11952,6 +12478,7 @@ const deleteCloudWorkspace =
         getCurrentRole() !==
         'admin'
     ) {
+
         showSystemToast(
             '僅管理者可刪除雲端工作資料。',
             'error'
@@ -12063,12 +12590,43 @@ const deleteCloudWorkspace =
             clearActiveCloudWorkspace();
         }
 
-        await loadCloudWorkspaceList();
+        if (
+            String(cloudWorkspaceSaveTarget?.id || '') ===
+            workspaceId
+        ) {
+            setCloudWorkspaceSaveTarget({
+                id: '',
+                name: '',
+                revision: 0
+            });
+        }
+
+        if (selectedCloudWorkspaceCardId === workspaceId) {
+            setSelectedCloudWorkspaceCardId('');
+        }
+
+        setCloudWorkspaceItems(previous => previous.filter(
+            item =>
+                String(item?.id || '') !== workspaceId
+        ));
+
+        const listRefreshed =
+    await loadCloudWorkspaceList({
+        bypassActionBusy: true,
+        silent: true
+    });
 
         updateCloudWorkspaceStatus(
             `「${workspaceName}」已永久刪除。`,
             'success'
         );
+
+        if (!listRefreshed) {
+            updateCloudWorkspaceStatus(
+                '雲端操作已成功，但清單暫時無法更新；請重新進入雲端工作資料。',
+                'info'
+            );
+        }
 
         showSystemToast(
             '雲端工作資料已刪除'
@@ -15031,6 +15589,25 @@ const copyCloudPreviewId =
 };
 
 /*
+ * Preview 操作權限：
+ * Admin 管理本系統全部 Preview；
+ * Editor 僅可管理 list-own 返回的本人 Preview。
+ * 後端仍須再次確認 Publisher 所有權。
+ */
+const canManageCloudPreview = (previewId) => {
+    const role = getCurrentRole();
+
+    if (role === 'admin') return true;
+    if (role !== 'editor') return false;
+
+    const id = String(previewId || '').trim();
+
+    return !!id && cloudPreviewManageItems.some(
+        item => String(item?.id || '').trim() === id
+    );
+};
+
+/*
  * 正式讀取管理清單。
  */
 const loadCloudPreviewManageList =
@@ -15161,17 +15738,14 @@ const toggleCloudPreviewEnabled =
         preview
     ) => {
 
-    if (
-        getCurrentRole() !==
-        'admin'
-    ) {
-        showSystemToast(
-            '僅管理者可變更雲端預覽狀態。',
-            'error'
-        );
+if (!canManageCloudPreview(preview?.id)) {
+    showSystemToast(
+        '目前帳號無權管理此雲端預覽。',
+        'error'
+    );
 
-        return;
-    }
+    return;
+}
 
     if (
         cloudPreviewManageBusy ||
@@ -15333,17 +15907,14 @@ const deleteCloudPreview =
         preview
     ) => {
 
-    if (
-        getCurrentRole() !==
-        'admin'
-    ) {
-        showSystemToast(
-            '僅管理者可刪除雲端預覽。',
-            'error'
-        );
+if (!canManageCloudPreview(preview?.id)) {
+    showSystemToast(
+        '目前帳號無權刪除此雲端預覽。',
+        'error'
+    );
 
-        return;
-    }
+    return;
+}
 
     if (
         cloudPreviewManageBusy ||
@@ -15891,17 +16462,14 @@ const openCloudPreviewEditModal =
         preview
     ) => {
 
-    if (
-        getCurrentRole() !==
-        'admin'
-    ) {
-        showSystemToast(
-            '僅管理者可編輯雲端預覽。',
-            'error'
-        );
+if (!canManageCloudPreview(preview?.id)) {
+    showSystemToast(
+        '目前帳號無權編輯此雲端預覽。',
+        'error'
+    );
 
-        return;
-    }
+    return;
+}
 
     if (
         cloudPreviewManageBusy ||
@@ -16073,17 +16641,14 @@ setCloudPreviewEditMaxViews('1');
 const submitCloudPreviewEdit =
     async () => {
 
-    if (
-        getCurrentRole() !==
-        'admin'
-    ) {
-        updateCloudPreviewEditStatus(
-            '僅管理者可編輯雲端預覽。',
-            'error'
-        );
+if (!canManageCloudPreview(cloudPreviewEditTarget?.previewId)) {
+    updateCloudPreviewEditStatus(
+        '目前帳號無權編輯此雲端預覽。',
+        'error'
+    );
 
-        return;
-    }
+    return;
+}
 
     if (cloudPreviewEditBusy) {
         return;
@@ -20282,7 +20847,7 @@ disabled={
                                     : cloudCenterView === 'manage'
                                         ? 'fa-sliders text-indigo-300'
                                         : cloudCenterView === 'accounts'
-                                            ? 'fa-users text-violet-300'
+                                            ? 'fa-user text-violet-300'
                                             : 'fa-cloud text-sky-300'
                         }`}
                     ></i>
@@ -20299,7 +20864,7 @@ disabled={
                                     ? (
                                         isAdmin
                                             ? '管理雲端預覽'
-                                            : '我的發布預覽'
+                                            : '我的雲端預覽'
                                     )
                                     : cloudCenterView === 'accounts'
                                         ? '管理發布帳號'
@@ -20316,7 +20881,7 @@ disabled={
                                 ? (
                                     isAdmin
                                         ? 'MANAGE PREVIEWS'
-                                        : 'MY PREVIEWS'
+                                        : 'MY CLOUD PREVIEWS'
                                 )
                                 : cloudCenterView === 'accounts'
                                     ? 'PUBLISHER ACCOUNTS'
@@ -20586,8 +21151,12 @@ className="
     >
 {cloudPreviewViewBusy ? (
     <>
-        <i className="fas fa-cloud-arrow-down"></i>
-        正在載入...
+        <i
+            className="fas fa-spinner fa-spin text-[13px] leading-none"
+            aria-hidden="true"
+        ></i>
+
+        <span>載入中</span>
     </>
 ) : (
     <>
@@ -20633,10 +21202,10 @@ className="
                                         key: 'manage',
                                         title: isAdmin
                                             ? '管理雲端預覽'
-                                            : '我的發布預覽',
+                                            : '我的雲端預覽',
                                         subtitle: isAdmin
                                             ? 'MANAGE PREVIEWS'
-                                            : 'MY PREVIEWS',
+                                            : 'MY CLOUD PREVIEWS',
                                         icon: 'fa-sliders',
                                         wrapper: 'border-sky-100',
                                         iconColor: 'text-sky-600',
@@ -20647,10 +21216,10 @@ className="
                                         visible: true
                                     },
                                     {
-                                        key: 'accounts',
-                                        title: '管理發布帳號',
-                                        subtitle: 'PUBLISHER ACCOUNTS',
-                                        icon: 'fa-users',
+key: 'accounts',
+title: '管理發布帳號',
+subtitle: 'PUBLISHER ACCOUNTS',
+icon: 'fa-user',
                                         wrapper: 'border-indigo-100',
                                         iconColor: 'text-indigo-600',
                                         subtitleColor: 'text-indigo-600',
@@ -20814,17 +21383,10 @@ justify-center
     >
         {cloudWorkspaceCreateBusy ? (
             <>
-                <span
-                    className="
-                        w-3.5 h-3.5
-                        shrink-0
-                        rounded-full
-                        border-2
-                        border-white/40
-                        border-t-white
-                        animate-spin
-                    "
-                ></span>
+<i
+    className="fas fa-spinner fa-spin text-[13px] leading-none shrink-0"
+    aria-hidden="true"
+></i>
 
                 <span>
                     正在建立...
@@ -20861,8 +21423,7 @@ justify-center
             saveCurrentCloudWorkspace
         }
         disabled={
-            !activeCloudWorkspaceId ||
-            activeCloudWorkspaceRevision < 1 ||
+!cloudWorkspaceSaveTargetReady ||
             cloudWorkspaceSaveBusy ||
             cloudWorkspaceListBusy ||
             cloudWorkspaceCreateBusy ||
@@ -20894,17 +21455,10 @@ justify-center
     >
         {cloudWorkspaceSaveBusy ? (
             <>
-                <span
-                    className="
-                        w-3.5 h-3.5
-                        shrink-0
-                        rounded-full
-                        border-2
-                        border-white/40
-                        border-t-white
-                        animate-spin
-                    "
-                ></span>
+<i
+    className="fas fa-spinner fa-spin text-[13px] leading-none shrink-0"
+    aria-hidden="true"
+></i>
 
                 <span>
                     正在儲存...
@@ -20930,7 +21484,6 @@ justify-center
         )}
     </button>
 </div>
-
 
 {/* Workspace 清單 */}
 <div
@@ -21033,10 +21586,13 @@ justify-center
                             Number(
                                 workspace?.revision
                             ) || 1;
-
                         const enabled =
                             workspace?.enabled !==
                             false;
+
+const isSaveTarget =
+    enabled &&
+    workspaceId === selectedCloudWorkspaceCardId;
 
                         const isCurrentWorkspace =
                             Boolean(
@@ -21110,18 +21666,49 @@ const isDeletingWorkspace =
                             cloudWorkspaceActionBusy ||
                             cloudWorkspaceRenameBusy;                                
 
-                        return (
+return (
 <div
-    key={
-        workspaceId
+    key={workspaceId}
+    role="group"
+    tabIndex={enabled ? 0 : -1}
+    aria-label={
+        enabled
+            ? `選擇「${workspaceName}」作為雲端儲存目標`
+            : undefined
     }
-    className="
+    onClick={(event) => {
+        if (event.target.closest?.('button')) return;
+
+        selectCloudWorkspaceSaveTarget(workspace);
+    }}
+    onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
+
+        if (
+            event.key === 'Enter' ||
+            event.key === ' '
+        ) {
+            event.preventDefault();
+
+            selectCloudWorkspaceSaveTarget(workspace);
+        }
+    }}
+    className={`
         rounded-xl
         border border-sky-100
         bg-sky-50
         px-3.5 py-3
         shadow-sm
-    "
+        transition-colors duration-150
+        ${
+            enabled
+                ? 'cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400'
+                : 'cursor-default'
+        }
+    `}
+style={isSaveTarget ? {
+    backgroundColor: '#EEE9E1'
+} : undefined}
 >
 <div className="min-w-0">
     {/* Workspace 名稱與管理操作 */}
@@ -21384,14 +21971,14 @@ className="
             gap-2
         "
     >
-        <p
-            className="
-                min-w-0
-                truncate
-                text-[10px]
-                text-slate-400
-            "
-        >
+<p
+    className="
+        min-w-0
+        truncate
+        text-[10px]
+        text-slate-600
+    "
+>
             最近更新：{
                 formatCloudPreviewDate(
                     workspace?.updated_at
@@ -21419,13 +22006,16 @@ className="
 
 
                                 {/* Workspace 載入操作 */}
-                                <div
-                                    className="
-                                        mt-3 pt-2.5
-                                        border-t
-                                        border-slate-100
-                                    "
-                                >
+<div
+    className="
+        mt-3 pt-2.5
+        border-t
+        border-slate-100
+    "
+    style={isSaveTarget ? {
+        borderTopColor: '#D6D3D1'
+    } : undefined}
+>
                                     {!enabled ? (
 
                                         /* 已停用 */
@@ -21502,16 +22092,10 @@ className="
                                         >
                                             {isLoadingWorkspace ? (
                                                 <>
-                                                    <span
-                                                        className="
-                                                            w-3.5 h-3.5
-                                                            rounded-full
-                                                            border-2
-                                                            border-current
-                                                            border-t-transparent
-                                                            animate-spin
-                                                        "
-                                                    ></span>
+<i
+    className="fas fa-spinner fa-spin text-[13px] leading-none"
+    aria-hidden="true"
+></i>
 
                                                     <span>
                                                         正在載入...
@@ -21620,16 +22204,10 @@ className="
                                         >
 {isLoadingWorkspace ? (
     <>
-        <span
-            className="
-                w-3.5 h-3.5
-                rounded-full
-                border-2
-                border-current
-                border-t-transparent
-                animate-spin
-            "
-        ></span>
+<i
+    className="fas fa-spinner fa-spin text-[13px] leading-none"
+    aria-hidden="true"
+></i>
 
         <span>
             正在載入...
@@ -22140,9 +22718,9 @@ aria-label="變更密碼"
 </svg>
 </button>
 
-    {/* 停用、重新開放、刪除只有管理者可操作 */}
-    {isAdmin && (
-        <div className="shrink-0 flex items-center gap-1">
+{/* Admin 管理全部；Editor 僅管理本人發布的 Preview */}
+{(isAdmin || (isEditor && canManageCloudPreview(previewId))) && (
+    <div className="shrink-0 flex items-center gap-1">
 
 {/* 編輯雲端預覽 */}
 <button
@@ -22331,9 +22909,9 @@ aria-label="刪除"
 {/* Preview ID、複製按鈕與目前狀態 */}
 <div className="mt-1.5 pl-6 min-w-0 flex items-center gap-2">
 
-    <div className="min-w-0 flex-1 truncate text-[9px] font-mono text-slate-400">
-        {previewId}
-    </div>
+<div className="min-w-0 flex-1 truncate text-[9px] font-mono text-slate-500">
+    {previewId}
+</div>
 
     {/* 複製 Preview ID */}
     <button
@@ -22413,9 +22991,9 @@ className="
 
                                 <div className="grid grid-cols-2 gap-2 mt-3">
                                     <div className="rounded-lg bg-slate-50 px-2.5 py-2">
-                                        <div className="text-[9px] font-bold text-slate-400">
-                                            開啟次數
-                                        </div>
+<div className="text-[9px] font-bold text-slate-500">
+    開啟次數
+</div>
 
                                         <div className="mt-0.5 text-xs font-black text-slate-700">
                                             {viewCount} / {maxViews}
@@ -22423,9 +23001,9 @@ className="
                                     </div>
 
                                     <div className="rounded-lg bg-slate-50 px-2.5 py-2">
-                                        <div className="text-[9px] font-bold text-slate-400">
-                                            有效期限
-                                        </div>
+<div className="text-[9px] font-bold text-slate-500">
+    有效期限
+</div>
 
                                         <div className="mt-0.5 text-[10px] font-bold text-slate-700 leading-snug">
                                             {formatCloudPreviewDate(
@@ -23733,22 +24311,16 @@ disabled={
                             gap-1.5
                         "
                     >
-                        {cloudPublisherCreateBusy ? (
-                            <>
-                                <span
-                                    className="
-                                        w-3.5 h-3.5
-                                        rounded-full
-                                        border-2
-                                        border-white/40
-                                        border-t-white
-                                        animate-spin
-                                    "
-                                ></span>
+{cloudPublisherCreateBusy ? (
+    <>
+        <i
+            className="fas fa-spinner fa-spin text-[13px] leading-none"
+            aria-hidden="true"
+        ></i>
 
-                                建立中
-                            </>
-                        ) : (
+        建立中
+    </>
+) : (
                             <>
                                 <svg
                                     viewBox="0 0 24 24"
@@ -24080,22 +24652,16 @@ disabled={
                             disabled:cursor-wait
                         "
                     >
-                        {cloudPublisherPasswordBusy ? (
-                            <>
-                                <span
-                                    className="
-                                        w-3.5 h-3.5
-                                        rounded-full
-                                        border-2
-                                        border-white/40
-                                        border-t-white
-                                        animate-spin
-                                    "
-                                ></span>
+{cloudPublisherPasswordBusy ? (
+    <>
+        <i
+            className="fas fa-spinner fa-spin text-[13px] leading-none"
+            aria-hidden="true"
+        ></i>
 
-                                更新中
-                            </>
-                        ) : (
+        更新中
+    </>
+) : (
                             <>
                                 <svg
                                     viewBox="0 0 24 24"
@@ -24310,12 +24876,17 @@ disabled={
 
 <div
     id="cloud-preview-edit-expiry-wrap"
-    className="
+    className={`
         relative
         w-full min-w-0 max-w-full
         overflow-hidden
         rounded-xl
-    "
+        ${
+            supportsCloudPreviewExpiryPicker
+                ? 'cloud-expiry-picker-supported'
+                : ''
+        }
+    `}
 >
     <input
         ref={
@@ -24370,6 +24941,7 @@ disabled={
         "
     />
 
+    {/* 手機版原有日曆圖示：完整保留 */}
     <i
         className="
             fa-solid
@@ -24384,6 +24956,50 @@ disabled={
         "
         aria-hidden="true"
     ></i>
+
+    {/* 桌機版：統一日曆按鈕及 Tooltip */}
+    <button
+        id="cloud-preview-edit-calendar-btn"
+        type="button"
+        className="cloud-expiry-calendar-trigger system-tooltip-btn"
+        data-tooltip="選擇有效期限"
+        aria-label="選擇有效期限"
+        disabled={cloudPreviewEditBusy}
+        onClick={() => {
+
+            const input =
+                cloudPreviewEditExpiryInputRef.current;
+
+            if (
+                !input ||
+                input.disabled ||
+                input.readOnly
+            ) {
+                return;
+            }
+
+            if (
+                typeof input.showPicker === 'function'
+            ) {
+
+                try {
+                    input.showPicker();
+                    return;
+                } catch (error) {
+                    // 無法開啟時保留原生輸入方式
+                }
+
+            }
+
+            input.focus();
+
+        }}
+    >
+        <i
+            className="fa-solid fa-calendar-days"
+            aria-hidden="true"
+        ></i>
+    </button>
 </div>
                 </div>
 
@@ -24518,21 +25134,15 @@ disabled={
                             gap-1.5
                         "
                     >
-                        {cloudPreviewEditBusy ? (
-                            <>
-                                <span
-                                    className="
-                                        w-3.5 h-3.5
-                                        rounded-full
-                                        border-2
-                                        border-white/40
-                                        border-t-white
-                                        animate-spin
-                                    "
-                                ></span>
+{cloudPreviewEditBusy ? (
+    <>
+        <i
+            className="fas fa-spinner fa-spin text-[13px] leading-none"
+            aria-hidden="true"
+        ></i>
 
-                                儲存中
-                            </>
+        儲存中
+    </>
 ) : (
     <>
         <svg
@@ -24892,22 +25502,16 @@ disabled={
                             gap-1.5
                         "
                     >
-                        {cloudPreviewPasswordResetBusy ? (
-                            <>
-                                <span
-                                    className="
-                                        w-3.5 h-3.5
-                                        rounded-full
-                                        border-2
-                                        border-white/40
-                                        border-t-white
-                                        animate-spin
-                                    "
-                                ></span>
+{cloudPreviewPasswordResetBusy ? (
+    <>
+        <i
+            className="fas fa-spinner fa-spin text-[13px] leading-none"
+            aria-hidden="true"
+        ></i>
 
-                                更新中
-                            </>
-                        ) : (
+        更新中
+    </>
+) : (
                             <>
                                 <svg
                                     viewBox="0 0 24 24"
