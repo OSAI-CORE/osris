@@ -27244,7 +27244,7 @@ data-tooltip={
                 : canConfirmIdentification()
                     ? 'lg:w-36'
                     : 'lg:w-52'
-        } px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm transition-all active:scale-95 flex items-center justify-center gap-1.5 ${
+        } px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm transition-[background-color,border-color,color,box-shadow,transform] active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap lg:shrink-0 ${
             isLawDiff
                 ? 'bg-rose-600 text-white shadow-xl shadow-rose-600/30 hover:bg-rose-700 animate-pulse border-none'
                 : 'bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200'
@@ -27265,7 +27265,7 @@ data-tooltip={
         onClick={() => handleSingleSync(law.id)}
         className={`system-tooltip-btn w-full ${
             isAdmin ? 'lg:w-32' : 'lg:w-36'
-        } px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm shadow-xl transition-all duration-200 transform active:scale-95 flex items-center justify-center gap-1.5 ${
+        } px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-black text-xs sm:text-sm shadow-xl transition-[background-color,border-color,color,box-shadow,transform] duration-200 transform active:scale-95 flex items-center justify-center gap-1.5 whitespace-nowrap lg:shrink-0 ${
             isLawDiff
                 ? 'bg-blue-600 text-white shadow-blue-600/30 hover:bg-blue-700 hover:scale-105'
                 : 'bg-slate-300 shadow-none cursor-default text-slate-500'
