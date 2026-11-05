@@ -7919,6 +7919,22 @@ useEffect(() => {
             setLoginErrorMessage(
                 '密碼錯誤，請重新輸入'
             );
+
+            /*
+             * ESC 關閉後，清除入口按鈕
+             * 可能殘留的焦點外框。
+             */
+            if (showPermissionSettingsModal) {
+                document
+                    .querySelector('.header-settings-btn')
+                    ?.blur();
+            }
+
+            if (showDataExportModal) {
+                document
+                    .querySelector('.header-export-data-btn')
+                    ?.blur();
+            }
         }
     };
 
@@ -7933,7 +7949,10 @@ useEffect(() => {
             handleEsc
         );
     };
-}, []);
+}, [
+    showPermissionSettingsModal,
+    showDataExportModal
+]);
 
 const showSystemToast = (
     message,
@@ -8618,7 +8637,7 @@ if (
     ) &&
     !force
 ) {
-    return;
+    return false;
 }
 
     setShowCloudCenterModal(
@@ -8722,6 +8741,8 @@ setCloudPreviewEditBusy(
     ) {
         closeCloudPublisherLoginModal();
     }
+
+    return true;
 };
 
 
@@ -10230,7 +10251,12 @@ if (
     return;
 }
 
-closeCloudCenterModal();
+if (closeCloudCenterModal() === true) {
+
+    document
+        .querySelector('.header-cloud-btn')
+        ?.blur();
+}
         };
 
         document.addEventListener(
