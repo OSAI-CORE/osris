@@ -3803,6 +3803,9 @@ def get_regulation_pending_detail(pcode):
                     "pending_date,"
                     "pending_diff,"
                     "pending_hash,"
+                    "last_reviewed_from_date,"
+                    "last_reviewed_to_date,"
+                    "last_reviewed_diff,"
                     "status,"
                     "source_url"
                 ),
@@ -3863,6 +3866,29 @@ def get_regulation_pending_detail(pcode):
         list
     ):
         pending_diff = []
+
+    raw_last_reviewed_diff = (
+        row.get(
+            "last_reviewed_diff"
+        )
+    )
+
+    has_last_reviewed_diff = (
+        isinstance(
+            raw_last_reviewed_diff,
+            list
+        )
+        and
+        len(
+            raw_last_reviewed_diff
+        ) > 0
+    )
+
+    last_reviewed_diff = (
+        raw_last_reviewed_diff
+        if has_last_reviewed_diff
+        else []
+    )
 
     has_pending = (
         str(
@@ -3926,6 +3952,27 @@ def get_regulation_pending_detail(pcode):
 
         "diff":
             pending_diff,
+
+        "hasLastReviewedDiff":
+            has_last_reviewed_diff,
+
+        "lastReviewedFromDate":
+            row.get(
+                "last_reviewed_from_date"
+            ),
+
+        "lastReviewedToDate":
+            row.get(
+                "last_reviewed_to_date"
+            ),
+
+        "lastReviewedChangedCount":
+            len(
+                last_reviewed_diff
+            ),
+
+        "lastReviewedDiff":
+            last_reviewed_diff,
 
         "sourceUrl":
             row.get(
@@ -4259,6 +4306,18 @@ def promote_regulation_pending_to_baseline(
                 )
         }
 
+    reviewed_diff = (
+        pending.get(
+            "pending_diff"
+        )
+    )
+
+    if not isinstance(
+        reviewed_diff,
+        list
+    ):
+        reviewed_diff = []
+
     now_iso = time.strftime(
         "%Y-%m-%dT%H:%M:%SZ",
         time.gmtime()
@@ -4273,6 +4332,7 @@ def promote_regulation_pending_to_baseline(
 
         "baseline_hash":
             pending_hash,
+
 
         "pending_date":
             None,
@@ -4295,6 +4355,30 @@ def promote_regulation_pending_to_baseline(
         "updated_at":
             now_iso
     }
+
+    # -------------------------------------------------
+    # 只有真正存在新舊條文 Diff 時，
+    # 才更新「最近一次完成鑑別紀錄」。
+    #
+    # 若只有官方日期更新、條文沒有差異，
+    # 則保留上一筆 Last Reviewed Diff，
+    # 避免既有新舊條文被空陣列覆蓋。
+    # -------------------------------------------------
+
+    if reviewed_diff:
+        payload[
+            "last_reviewed_from_date"
+        ] = pending.get(
+            "baseline_date"
+        )
+
+        payload[
+            "last_reviewed_to_date"
+        ] = pending_date
+
+        payload[
+            "last_reviewed_diff"
+        ] = reviewed_diff
 
     url = (
         f"{REGULATION_SUPABASE_URL}"
