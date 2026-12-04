@@ -20240,85 +20240,100 @@ viewedPendingRef.current = {
 };
 
         /*
-         * 有真正 pending_review 時，
-         * 才以 Supabase 自動比對結果
-         * 更新目前這一部法規的工作台。
+         * =================================================
+         * 鑑別工作台中央資料優先順序
+         * =================================================
          *
-         * 沒有 Pending：
-         * 原本 HTML / JSON 內既有 lawDetails
-         * 完全保留，不清空、不覆蓋。
+         * 1. 尚未完成的 Pending Diff
+         * 2. 最近一次已完成鑑別的 Last Reviewed Diff
+         * 3. 若中央兩者皆不存在，
+         *    保留目前 HTML / JSON / Workspace lawDetails
+         * =================================================
          */
-        if (result.hasPending === true) {
 
-            const pendingRows =
-                Array.isArray(
-                    result.diff
-                )
-                    ? result.diff.map(
-                        item => {
+        let centralDiff = null;
 
-                            let fallbackNote =
-                                '條文異動';
+        if (
+            result.hasPending === true &&
+            Array.isArray(
+                result.diff
+            )
+        ) {
+            centralDiff =
+                result.diff;
 
-                            if (
-                                item?.changeType ===
-                                'added'
-                            ) {
-                                fallbackNote =
-                                    '新增條文';
+        } else if (
+            result.hasLastReviewedDiff === true &&
+            Array.isArray(
+                result.lastReviewedDiff
+            )
+        ) {
+            centralDiff =
+                result.lastReviewedDiff;
+        }
 
-                            } else if (
-                                item?.changeType ===
-                                'removed'
-                            ) {
-                                fallbackNote =
-                                    '刪除條文';
+        if (
+            Array.isArray(
+                centralDiff
+            )
+        ) {
+            const centralRows =
+                centralDiff.map(
+                    item => {
 
-                            } else if (
-                                item?.changeType ===
-                                'modified'
-                            ) {
-                                fallbackNote =
-                                    '條文內容修正';
-                            }
+                        let fallbackNote =
+                            '條文異動';
 
-                            return {
-                                no:
-                                    String(
-                                        item?.no ??
-                                        ''
-                                    ),
+                        if (
+                            item?.changeType ===
+                            'added'
+                        ) {
+                            fallbackNote =
+                                '新增條文';
 
-                                old:
-                                    String(
-                                        item?.old ??
-                                        ''
-                                    ),
+                        } else if (
+                            item?.changeType ===
+                            'removed'
+                        ) {
+                            fallbackNote =
+                                '刪除條文';
 
-                                /*
-                                 * 後端新版：
-                                 * newHtml 為自動紅綠差異版本。
-                                 *
-                                 * 舊版後端沒有 newHtml 時，
-                                 * 自動退回原本 new，
-                                 * 保留向下相容。
-                                 */
-                                new:
-                                    String(
-                                        item?.newHtml ??
-                                        item?.new ??
-                                        ''
-                                    ),
-
-                                note:
-                                    String(
-                                        item?.note ||
-                                        fallbackNote
-                                    )
-                            };
+                        } else if (
+                            item?.changeType ===
+                            'modified'
+                        ) {
+                            fallbackNote =
+                                '條文內容修正';
                         }
-                    )
-                    : [];
+
+                        return {
+                            no:
+                                String(
+                                    item?.no ??
+                                    ''
+                                ),
+
+                            old:
+                                String(
+                                    item?.old ??
+                                    ''
+                                ),
+
+                            new:
+                                String(
+                                    item?.newHtml ??
+                                    item?.new ??
+                                    ''
+                                ),
+
+                            note:
+                                String(
+                                    item?.note ||
+                                    fallbackNote
+                                )
+                        };
+                    }
+                );
 
             setLawDetails(
                 prev => ({
@@ -20326,7 +20341,7 @@ viewedPendingRef.current = {
 
                     [law.id]: {
                         rows:
-                            pendingRows
+                            centralRows
                     }
                 })
             );
